@@ -96,7 +96,7 @@ label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
 <header>
   <div class="brand"><img src="icon-192.png" alt="Logo La Legítima de Chaparral"><div>
   <h1>La Legítima de Chaparral · Pedidos</h1>
-  <p>Pasteles y lechonas: abonos, saldos y entregas</p></div></div>
+  <p>Pasteles y lechonas: abonos, saldos y entregas</p><p id="quien" style="font-size:13px;margin-top:4px"></p></div></div>
   <button id="instalar" hidden style="margin-top:10px;background:#fff;color:#a3241a;border:0">⬇ Instalar app</button>
 </header>
 <div class="wrap">
@@ -168,7 +168,8 @@ label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
   <div class="acts"><button type="button" class="cl">No, volver</button><button type="button" class="warn" id="dOk">Sí, eliminar</button></div>
 </div></div>
 <div class="ov on" id="ovL"><form class="sheet" id="fL" autocomplete="off">
-  <h2>Entrar</h2><p class="cel">Escriba la clave del negocio para ver y anotar pedidos.</p>
+  <h2>Entrar</h2><p class="cel">Escriba su nombre y la clave del negocio.</p>
+  <label for="lNombre">Su nombre</label><input id="lNombre" required autocomplete="name">
   <label for="lClave">Clave</label><input id="lClave" type="password" inputmode="numeric" required>
   <div class="err" id="lErr"></div>
   <div class="acts"><button class="pri" type="submit">Entrar</button></div>
@@ -222,13 +223,13 @@ function render(){
 function card(o){
   const s=saldo(o),t=today(),late=s>0&&o.entrega<t&&!o.entregado;
   const ab=(o.pagos||[]).filter(p=>p.tipo==='abono'),ca=(o.pagos||[]).filter(p=>p.tipo==='cancelado');
-  const pl=a=>a.length?a.map(p=>`<p>${money(p.valor)} · ${esc(p.metodo)} · ${esc(fdate(p.fecha))}</p>`).join(''):'<p>—</p>';
+  const pl=a=>a.length?a.map(p=>`<p>${money(p.valor)} · ${esc(p.metodo)} · ${esc(fdate(p.fecha))}${p.por?' · '+esc(p.por):''}</p>`).join(''):'<p>—</p>';
   return `<article class="tk ${s===0?'paid':late?'late':''}">
   <div class="top"><div><h3>${esc(o.cliente)}</h3><div class="cel">${esc(o.celular)}</div></div>
   <div class="saldo"><b>${money(s)}</b><small>${s===0?'Cancelado':'saldo pendiente'} · total ${money(o.total)}</small></div></div>
   <ul class="items">${(o.items||[]).map(i=>`<li><span>${esc(i.cant)} × ${esc(i.producto)}${i.detalle?' – '+esc(i.detalle):''}</span><span>${money((+i.cant||0)*(+i.precio||0))}</span></li>`).join('')}</ul>
   <div class="pays"><div class="pay ab"><h4>Abono</h4>${pl(ab)}</div><div class="pay ca"><h4>Cancelado</h4>${pl(ca)}</div></div>
-  <div class="meta"><span>Entrega: <b>${esc(fdate(o.entrega))}${o.hora?' '+esc(o.hora):''}</b></span>${o.direccion?`<span>${esc(o.direccion)}</span>`:''}
+  <div class="meta"><span>Entrega: <b>${esc(fdate(o.entrega))}${o.hora?' '+esc(o.hora):''}</b></span>${o.direccion?`<span>${esc(o.direccion)}</span>`:''}${o.atendio?`<span>Atendió: <b>${esc(o.atendio)}</b></span>`:''}
   <span class="chip ${o.entregado?'ok':''}">${o.entregado?'Entregado':late?'Atrasado':'Por entregar'}</span></div>
   ${o.notas?`<p class="cel">${esc(o.notas)}</p>`:''}
   ${canWrite?`<div class="acts">${s>0?`<button class="pri" data-a="pay" data-id="${esc(o.id)}">Registrar pago</button>`:''}
@@ -274,8 +275,8 @@ $('fP').addEventListener('submit',async e=>{e.preventDefault();
   if(ab>total){$('pErr').textContent='El abono no puede ser mayor que el total.';return}
   const base=editId?strip(orders.find(x=>x.id===editId)):{pagos:[],entregado:false,creado:new Date().toISOString()};
   if(editId&&pagado(base)>total){$('pErr').textContent='El total quedaría menor que lo ya pagado.';return}
-  const o={...base,cliente:$('pCli').value.trim(),celular:$('pCel').value.trim(),items,total,entrega:$('pFec').value,hora:$('pHor').value,direccion:$('pDir').value.trim(),notas:$('pNot').value.trim()};
-  if(!editId&&ab)o.pagos=[{tipo:ab>=total?'cancelado':'abono',valor:ab,metodo:$('pAbM').value,fecha:today()}];
+  const o={...base,atendio:base.atendio||nombre,cliente:$('pCli').value.trim(),celular:$('pCel').value.trim(),items,total,entrega:$('pFec').value,hora:$('pHor').value,direccion:$('pDir').value.trim(),notas:$('pNot').value.trim()};
+  if(!editId&&ab)o.pagos=[{tipo:ab>=total?'cancelado':'abono',valor:ab,metodo:$('pAbM').value,fecha:today(),por:nombre}];
   close();await save(editId||null,o,editId?'Pedido actualizado':'Pedido guardado');
 });
 
@@ -284,12 +285,16 @@ function tipoTxt(){const o=orders.find(x=>x.id===payId);if(!o)return;const v=num
 $('gVal').addEventListener('input',tipoTxt);
 $('fG').addEventListener('submit',async e=>{e.preventDefault();const o=orders.find(x=>x.id===payId);if(!o)return;const v=num($('gVal').value),s=saldo(o);
   if(!v){$('gErr').textContent='Escribe el valor recibido.';return}if(v>s){$('gErr').textContent=`El valor supera el saldo (${money(s)}).`;return}
-  const c=strip(o);c.pagos=[...(c.pagos||[]),{tipo:v>=s?'cancelado':'abono',valor:v,metodo:$('gMet').value,fecha:$('gFec').value}];
+  const c=strip(o);c.pagos=[...(c.pagos||[]),{tipo:v>=s?'cancelado':'abono',valor:v,metodo:$('gMet').value,fecha:$('gFec').value,por:nombre}];
   close();await save(o.id,c,v>=s?'Pedido cancelado':'Abono registrado')});
 $('dOk').addEventListener('click',async()=>{const id=delId;close();try{await api('eliminar',id);orders=orders.filter(o=>o.id!==id);render();toast('Pedido eliminado')}catch(err){toast('No se pudo eliminar')}});
 
 let clave='';try{clave=localStorage.getItem('lg_clave')||''}catch(e){}
-const API='https://script.google.com/macros/s/AKfycbwgGhXY5_ju0QBHrSa9lXMrJ6QEawot1fZf-gW_A2S991cDZIOTr_5YY-Btae2t8GD9/exec';
+let nombre='';try{nombre=localStorage.getItem('lg_nombre')||''}catch(e){}
+function quien(){$('quien').innerHTML=nombre?`Atiende: <b>${esc(nombre)}</b> · <a href="#" id="cambiar" style="color:#fff">cambiar</a>`:''}
+document.addEventListener('click',e=>{if(e.target.id==='cambiar'){e.preventDefault();$('lNombre').value=nombre;$('lClave').value=clave;open('ovL');$('lNombre').focus()}});
+$('lNombre').value=nombre;quien();
+const API='https://script.google.com/macros/s/AKfycbxYl1nRv43jQ51G5NY6COp-vzhXDBw6P5cV3Z4ldPzlETx4bTO0P5alOTRY1h50_sDR/exec';
 async function api(fn,...a){const r=await fetch(API,{method:'POST',body:JSON.stringify({fn,clave,args:a})});const j=await r.json();if(!j.ok)throw new Error(j.error||'Error');return j.data}
 async function load(silent){
   try{orders=await api('listar');$('state').textContent='';$('ovL').classList.remove('on');try{localStorage.setItem('lg_clave',clave)}catch(e){}render()}
@@ -301,8 +306,8 @@ async function save(id,data,msg){
   catch(err){toast('No se pudo guardar. Revise el internet e intente de nuevo.')}
 }
 $('dOk').onclick=null;
-$('fL').addEventListener('submit',e=>{e.preventDefault();clave=$('lClave').value.trim();$('lErr').textContent='';load(false)});
-if(clave)load(true);else $('state').textContent='';
+$('fL').addEventListener('submit',e=>{e.preventDefault();clave=$('lClave').value.trim();nombre=$('lNombre').value.trim();try{localStorage.setItem('lg_nombre',nombre)}catch(e){};quien();$('lErr').textContent='';load(false)});
+if(clave&&nombre)load(true);else $('state').textContent='';
 setInterval(()=>{if(clave&&!document.querySelector('.ov.on'))load(true)},30000);
 render();
 let dp=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;$('instalar').hidden=false});
