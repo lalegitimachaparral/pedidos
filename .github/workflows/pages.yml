@@ -28,6 +28,7 @@ jobs:
           a, b = open('iconos.txt').read().split()
           for data, n in ((a, 192), (b, 512)):
               Image.open(io.BytesIO(base64.b64decode(data))).convert('RGB').resize((n, n)).save(f'_site/icon-{n}.png')
+          Image.open(io.BytesIO(base64.b64decode(open('mc.txt').read().strip()))).convert('RGB').save('_site/mc.png')
           PY
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
