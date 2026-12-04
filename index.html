@@ -222,7 +222,7 @@ h3.sec{margin:18px 0 8px;font-size:18px}
 <script>
 {
 const MET=['Efectivo','Nequi','Daviplata','Transferencia','Tarjeta'];
-const PROD=['Pasteles','Lechona','Otro'];
+const PROD=['Pasteles','Lechona','Marranitas','Otro'];
 const CAT=['Insumos','Empleados','Servicios','Transporte o domicilios','Arriendo','Otros'];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -249,7 +249,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 
 function grupo(o,t){if(!o.entrega||o.entrega<t)return'late';if(o.entrega===t)return'hoy';if(o.entrega===addDays(t,1))return'man';return'prox'}
 const GN={late:'Atrasados',hoy:'Hoy',man:'Mañana',prox:'Próximos días'};
-function prodTxt(L){const c={};for(const o of L)for(const i of o.items||[]){const k=i.producto==='Lechona'?'lechona':i.producto==='Pasteles'?'pastel':(i.detalle||'otro');c[k]=(c[k]||0)+(+i.cant||0)}
+function prodTxt(L){const c={};for(const o of L)for(const i of o.items||[]){const k=i.producto==='Lechona'?'lechona':i.producto==='Pasteles'?'pastel':i.producto==='Otro'?(i.detalle||'otro'):i.producto;c[k]=(c[k]||0)+(+i.cant||0)}
   const n=(k,v)=>k==='pastel'?`${v} pastel${v==1?'':'es'}`:k==='lechona'?`${v} lechona${v==1?'':'s'}`:`${v} ${esc(k)}`;
   const e=Object.entries(c);return e.length?e.map(([k,v])=>`<b>${n(k,v)}</b>`).join(' · '):'nada'}
 
@@ -389,7 +389,7 @@ function renderCaja(){
   $('caja').innerHTML=(esMes?`<h3 class="sec">Hoy</h3><div class="kp"><div class="i"><b>${money(iH)}</b><span>ingresos</span></div><div class="g"><b>${money(gH)}</b><span>gastos</span></div><div><b>${money(iH-gH)}</b><span>saldo del día</span></div></div>`+tabla('Hoy por método de pago',x=>x.fecha===t,iH,gH):'')
   +`<h3 class="sec">Mes de ${esc(mesTxt)}</h3><div class="kp"><div class="i"><b>${money(iM)}</b><span>ingresos</span></div><div class="g"><b>${money(gM)}</b><span>gastos</span></div><div><b>${money(iM-gM)}</b><span>saldo del mes</span></div></div>`
   +tabla('Mes por método de pago',()=>true,iM,gM)
-  +`<h3 class="sec">Ingresos del mes por producto</h3><table class="t"><tbody>${['Pasteles','Lechonas','Otros'].map(c=>`<tr><td>${c}</td><td>${money(con[c]||0)}</td></tr>`).join('')}<tr class="tt"><td>Total</td><td>${money(iM)}</td></tr></tbody></table>`
+  +`<h3 class="sec">Ingresos del mes por producto</h3><table class="t"><tbody>${['Pasteles','Lechonas','Marranitas','Otros'].map(c=>`<tr><td>${c}</td><td>${money(con[c]||0)}</td></tr>`).join('')}<tr class="tt"><td>Total</td><td>${money(iM)}</td></tr></tbody></table>`
   +`<h3 class="sec">Día por día</h3><table class="t"><thead><tr><th>Día</th><th>Ingresos</th><th>Gastos</th><th>Saldo</th></tr></thead><tbody>${dias.map(f=>{const i=suma(d.ingresos,x=>x.fecha===f),g=suma(d.gastos,x=>x.fecha===f);return`<tr><td>${esc(fdate(f))}</td><td>${money(i)}</td><td>${money(g)}</td><td><b>${money(i-g)}</b></td></tr>`}).join('')||'<tr><td colspan="4">Sin movimientos</td></tr>'}</tbody></table>`
   +`<h3 class="sec">Gastos del mes</h3>`+(d.gastos.length?d.gastos.slice().sort((a,b)=>b.fecha.localeCompare(a.fecha)).map(g=>`<div class="gl"><div><b>${money(g.valor)}</b> · ${esc(g.categoria)}${g.descripcion?' – '+esc(g.descripcion):''}<div class="cel">${esc(fdate(g.fecha))} · ${esc(g.metodo)}${g.por?' · '+esc(g.por):''}</div></div><button class="warn" data-g="${esc(g.id)}">Borrar</button></div>`).join(''):'<p class="cel">No hay gastos registrados este mes.</p>');
 }
