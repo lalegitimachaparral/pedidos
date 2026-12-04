@@ -374,7 +374,7 @@ $('dOk').addEventListener('click',async()=>{const id=delId;close();try{await api
 let cajaD=null;
 $('cMes').value=today().slice(0,7);$('cMes').addEventListener('change',loadCaja);
 async function loadCaja(){if(!admin())return;$('caja').className='note';$('caja').textContent='Cargando caja…';
-  try{cajaD=await api('caja',$('cMes').value);renderCaja()}catch(err){$('caja').textContent='No se pudo cargar la caja. Revise el internet.'}}
+  try{cajaD=await api('caja',$('cMes').value);renderCaja()}catch(err){if(String(err&&err.message).includes('administradora')){rol='empleado';$('tCaja').hidden=true;setView('pen');return}$('caja').textContent='No se pudo cargar la caja. Revise el internet.'}}
 function renderCaja(){
   const d=cajaD,t=today(),esMes=t.slice(0,7)===d.mes;
   const suma=(a,f)=>a.filter(f||(()=>true)).reduce((s,x)=>s+x.valor,0);
@@ -405,24 +405,27 @@ $('fGa').addEventListener('submit',async e=>{e.preventDefault();const v=num($('a
 /* ---------- SESIÓN ---------- */
 let clave='';try{clave=localStorage.getItem('lg_clave')||''}catch(e){}
 let nombre='';try{nombre=localStorage.getItem('lg_nombre')||''}catch(e){}
-function quien(){$('quien').innerHTML=nombre?`Atiende: <b>${esc(nombre)}</b>${admin()?' (administradora)':''} · <a href="#" id="cambiar" style="color:#fff">cambiar</a>`:''}
-document.addEventListener('click',e=>{if(e.target.id==='cambiar'){e.preventDefault();$('lNombre').value=nombre;$('lClave').value='';open('ovL');$('lNombre').focus()}});
+function quien(){$('quien').innerHTML=nombre&&clave?`Atiende: <b>${esc(nombre)}</b>${admin()?' (administradora)':''} <button id="salir" type="button" style="margin-left:8px;min-height:34px;padding:0 14px;background:#fff;color:#a3241a;border:0;font-size:14px">Salir</button>`:''}
+function salir(){clave='';rol='';orders=[];cajaD=null;try{localStorage.removeItem('lg_clave')}catch(e){}
+  $('tCaja').hidden=true;setView('pen');$('sum').innerHTML='';$('sMet').textContent='';quien();$('lNombre').value=nombre;$('lClave').value='';$('lErr').textContent='';open('ovL');$('lClave').focus()}
+document.addEventListener('click',e=>{if(e.target.id==='salir'){e.preventDefault();salir()}});
 $('lNombre').value=nombre;quien();
 const API='https://script.google.com/macros/s/AKfycbxYl1nRv43jQ51G5NY6COp-vzhXDBw6P5cV3Z4ldPzlETx4bTO0P5alOTRY1h50_sDR/exec';
 async function api(fn,...a){const r=await fetch(API,{method:'POST',body:JSON.stringify({fn,clave,args:a})});const j=await r.json();if(!j.ok)throw new Error(j.error||'Error');return j.data}
 async function load(silent){
+  const k=clave;if(!k)return;
   try{
-    if(!rol){rol=await api('entrar');$('tCaja').hidden=!admin();quien()}
-    orders=await api('listar');$('state').textContent='';$('ovL').classList.remove('on');try{localStorage.setItem('lg_clave',clave)}catch(e){}
+    if(!rol){const r=await api('entrar');if(k!==clave)return;rol=r;$('tCaja').hidden=!admin();quien()}
+    const L=await api('listar');if(k!==clave)return;orders=L;$('state').textContent='';$('ovL').classList.remove('on');try{localStorage.setItem('lg_clave',clave)}catch(e){}
     if(view!=='caja')render()}
-  catch(err){if(String(err&&err.message||err).includes('Clave')){rol='';$('ovL').classList.add('on');if(!silent)$('lErr').textContent='Clave incorrecta.'}else if(!silent)$('state').textContent='No se pudo conectar. Revise el internet y vuelva a intentar.'}
+  catch(err){if(k!==clave)return;if(String(err&&err.message||err).includes('Clave')){rol='';$('ovL').classList.add('on');if(!silent)$('lErr').textContent='Clave incorrecta.'}else if(!silent)$('state').textContent='No se pudo conectar. Revise el internet y vuelva a intentar.'}
 }
 async function save(id,data,msg){
   const o={...data};if(id)o.id=id;
   try{const r=await api('guardar',o);const i=orders.findIndex(x=>x.id===r.id);if(i>=0)orders[i]=r;else orders.push(r);render();toast(msg)}
   catch(err){toast('No se pudo guardar. Revise el internet e intente de nuevo.')}
 }
-$('fL').addEventListener('submit',e=>{e.preventDefault();clave=$('lClave').value.trim();nombre=$('lNombre').value.trim();rol='';try{localStorage.setItem('lg_nombre',nombre)}catch(e){};$('lErr').textContent='';setView('pen');load(false)});
+$('fL').addEventListener('submit',e=>{e.preventDefault();clave=$('lClave').value.trim();nombre=$('lNombre').value.trim();rol='';orders=[];try{localStorage.setItem('lg_nombre',nombre)}catch(e){};$('lErr').textContent='';$('tCaja').hidden=true;setView('pen');load(false)});
 if(clave&&nombre)load(true);else $('state').textContent='';
 setInterval(()=>{if(clave&&view!=='caja'&&!document.querySelector('.ov.on'))load(true)},30000);
 render();
